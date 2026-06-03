@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTD Admin Panel</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --black: #111110; --white: #ffffff; --gray: #767672;
+  --light: #f5f4f0; --border: rgba(17,17,16,0.12);
+  --accent: #111110; --danger: #c0392b; --success: #27ae60;
+}
+body { font-family: 'Inter', -apple-system, sans-serif; font-size: 14px; background: var(--light); color: var(--black); min-height: 100vh; }
+
+/* LOGIN */
+#loginScreen { position: fixed; inset: 0; background: var(--black); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+.login-box { background: var(--white); padding: 48px; width: 360px; }
+.login-logo { font-family: Georgia, serif; font-size: 24px; margin-bottom: 8px; }
+.login-sub { font-size: 12px; color: var(--gray); margin-bottom: 32px; }
+.login-field { margin-bottom: 16px; }
+.login-field label { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gray); display: block; margin-bottom: 6px; }
+.login-field input { width: 100%; padding: 12px; border: 0.5px solid var(--border); background: var(--light); font-size: 14px; outline: none; transition: border-color 0.3s; }
+.login-field input:focus { border-color: var(--black); }
+.login-btn { width: 100%; padding: 14px; background: var(--black); color: var(--white); border: none; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; margin-top: 8px; transition: background 0.3s; }
+.login-btn:hover { background: #333; }
+.login-error { color: var(--danger); font-size: 12px; margin-top: 12px; display: none; }
+
+/* LAYOUT */
+#app { display: none; min-height: 100vh; }
+.sidebar { position: fixed; top: 0; left: 0; width: 220px; height: 100vh; background: var(--black); display: flex; flex-direction: column; z-index: 100; }
+.sidebar-logo { padding: 24px; font-family: Georgia, serif; font-size: 20px; color: var(--white); border-bottom: 0.5px solid rgba(255,255,255,0.1); }
+.sidebar-logo span { display: block; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255,255,255,0.3); margin-top: 4px; font-family: sans-serif; }
+nav.sidebar-nav { flex: 1; padding: 16px 0; }
+.nav-item { display: flex; align-items: center; gap: 12px; padding: 12px 24px; color: rgba(255,255,255,0.5); cursor: pointer; transition: all 0.2s; font-size: 13px; border-left: 2px solid transparent; }
+.nav-item:hover { color: var(--white); background: rgba(255,255,255,0.05); }
+.nav-item.active { color: var(--white); border-left-color: var(--white); background: rgba(255,255,255,0.08); }
+.nav-item svg { flex-shrink: 0; }
+.sidebar-footer { padding: 16px 24px; border-top: 0.5px solid rgba(255,255,255,0.1); }
+.logout-btn { font-size: 11px; letter-spacing: 0.08em; color: rgba(255,255,255,0.3); background: none; border: none; cursor: pointer; transition: color 0.3s; }
+.logout-btn:hover { color: rgba(255,255,255,0.7); }
+
+.main { margin-left: 220px; padding: 40px; }
+.page { display: none; }
+.page.active { display: block; }
+
+/* PAGE HEADER */
+.page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 32px; }
+.page-title { font-family: Georgia, serif; font-size: 28px; font-weight: 400; }
+.page-sub { font-size: 12px; color: var(--gray); margin-top: 4px; }
+.btn-primary { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; background: var(--black); color: var(--white); border: none; font-size: 12px; letter-spacing: 0.08em; cursor: pointer; transition: background 0.3s; }
+.btn-primary:hover { background: #333; }
+.btn-secondary { padding: 10px 20px; background: var(--white); color: var(--black); border: 0.5px solid var(--border); font-size: 12px; letter-spacing: 0.08em; cursor: pointer; transition: all 0.3s; }
+.btn-secondary:hover { border-color: var(--black); }
+.btn-danger { padding: 8px 16px; background: none; color: var(--danger); border: 0.5px solid var(--danger); font-size: 11px; cursor: pointer; transition: all 0.3s; }
+.btn-danger:hover { background: var(--danger); color: var(--white); }
+
+/* TABLE */
+.table-wrap { background: var(--white); border: 0.5px solid var(--border); overflow: hidden; }
+table { width: 100%; border-collapse: collapse; }
+thead th { padding: 14px 20px; text-align: left; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gray); border-bottom: 0.5px solid var(--border); font-weight: 400; }
+tbody tr { border-bottom: 0.5px solid var(--border); transition: background 0.2s; }
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: var(--light); }
+tbody td { padding: 14px 20px; font-size: 13px; vertical-align: middle; }
+.td-image { width: 56px; height: 40px; object-fit: cover; border: 0.5px solid var(--border); }
+.td-actions { display: flex; gap: 8px; align-items: center; }
+.btn-edit { padding: 6px 14px; background: none; border: 0.5px solid var(--border); font-size: 11px; cursor: pointer; transition: all 0.2s; }
+.btn-edit:hover { border-color: var(--black); background: var(--black); color: var(--white); }
+.badge { display: inline-block; padding: 3px 8px; font-size: 10px; letter-spacing: 0.06em; border-radius: 2px; }
+.badge-green { background: #e8f5e9; color: var(--success); }
+.badge-gray { background: var(--light); color: var(--gray); }
+
+/* MODAL */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 500; display: none; align-items: flex-start; justify-content: center; padding: 40px 20px; overflow-y: auto; }
+.modal-overlay.open { display: flex; }
+.modal { background: var(--white); width: 100%; max-width: 640px; padding: 40px; position: relative; }
+.modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; }
+.modal-title { font-family: Georgia, serif; font-size: 22px; font-weight: 400; }
+.modal-close { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--gray); line-height: 1; padding: 4px; }
+.modal-close:hover { color: var(--black); }
+
+/* FORM */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.form-grid.full { grid-template-columns: 1fr; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field.span2 { grid-column: span 2; }
+.field label { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gray); }
+.field input, .field select, .field textarea {
+  padding: 10px 12px; border: 0.5px solid var(--border);
+  background: var(--light); font-size: 13px; outline: none;
+  transition: border-color 0.3s; font-family: inherit;
+}
+.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--black); background: var(--white); }
+.field textarea { min-height: 80px; resize: vertical; }
+.upload-area { border: 1px dashed var(--border); padding: 24px; text-align: center; cursor: pointer; transition: all 0.3s; background: var(--light); position: relative; }
+.upload-area:hover { border-color: var(--black); background: var(--white); }
+.upload-area input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.upload-label { font-size: 12px; color: var(--gray); pointer-events: none; }
+.upload-preview { max-width: 100%; max-height: 120px; object-fit: contain; margin-top: 12px; display: none; }
+.upload-filename { font-size: 11px; color: var(--gray); margin-top: 8px; }
+
+.modal-footer { margin-top: 32px; padding-top: 24px; border-top: 0.5px solid var(--border); display: flex; gap: 12px; justify-content: flex-end; }
+
+/* TOGGLE */
+.toggle-wrap { display: flex; align-items: center; gap: 10px; }
+.toggle { width: 40px; height: 22px; background: var(--border); border-radius: 11px; position: relative; cursor: pointer; transition: background 0.3s; border: none; }
+.toggle.on { background: var(--black); }
+.toggle::after { content: ''; position: absolute; width: 16px; height: 16px; background: var(--white); border-radius: 50%; top: 3px; left: 3px; transition: transform 0.3s; }
+.toggle.on::after { transform: translateX(18px); }
+.toggle-label { font-size: 12px; color: var(--gray); }
+
+/* TOAST */
+.toast { position: fixed; bottom: 24px; right: 24px; padding: 14px 20px; font-size: 13px; z-index: 9999; transform: translateY(80px); opacity: 0; transition: all 0.4s cubic-bezier(0.25,0.46,0.45,0.94); pointer-events: none; }
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast-success { background: var(--success); color: var(--white); }
+.toast-error { background: var(--danger); color: var(--white); }
+
+/* UPLOADING INDICATOR */
+.uploading { font-size: 11px; color: var(--gray); display: none; }
+.uploading.show { display: block; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginScreen">
+  <div class="login-box">
+    <div class="login-logo">HTD</div>
+    <div class="login-sub">Admin Panel — Content Management</div>
+    <div class="login-field">
+      <label>Password</label>
+      <input type="password" id="passwordInput" placeholder="Enter admin password" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <button class="login-btn" onclick="doLogin()">Sign In</button>
+    <div class="login-error" id="loginError">Incorrect password. Try again.</div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="sidebar">
+    <div class="sidebar-logo">HTD <span>Content Manager</span></div>
+    <nav class="sidebar-nav">
+      <div class="nav-item active" onclick="showPage('projects')">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1" y="1" width="6" height="6" stroke="currentColor" stroke-width="1"/><rect x="9" y="1" width="6" height="6" stroke="currentColor" stroke-width="1"/><rect x="1" y="9" width="6" height="6" stroke="currentColor" stroke-width="1"/><rect x="9" y="9" width="6" height="6" stroke="currentColor" stroke-width="1"/></svg>
+        Projects
+      </div>
+      <div class="nav-item" onclick="showPage('services')">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg>
+        Services
+      </div>
+      <div class="nav-item" onclick="showPage('clients')">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="5" r="3" stroke="currentColor" stroke-width="1"/><path d="M2 14c0-3.314 2.686-6 6-6s6 2.686 6 6" stroke="currentColor" stroke-width="1"/></svg>
+        Clients & Partners
+      </div>
+      <div class="nav-item" onclick="showPage('certifications')">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 2h6l4 4v10H4V2z" stroke="currentColor" stroke-width="1"/><path d="M10 2v4h4" stroke="currentColor" stroke-width="1"/></svg>
+        Certifications
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="logout-btn" onclick="logout()">← Sign out</button>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <!-- PROJECTS PAGE -->
+    <div class="page active" id="page-projects">
+      <div class="page-header">
+        <div><div class="page-title">Projects</div><div class="page-sub">Manage project portfolio — images, titles, locations</div></div>
+        <button class="btn-primary" onclick="openModal('project')">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          Add Project
+        </button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Image</th><th>Title</th><th>Location</th><th>Service</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="projectsTable"><tr><td colspan="6" style="text-align:center;padding:32px;color:var(--gray)">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- SERVICES PAGE -->
+    <div class="page" id="page-services">
+      <div class="page-header">
+        <div><div class="page-title">Services</div><div class="page-sub">Manage the 8 specialized construction services</div></div>
+        <button class="btn-primary" onclick="openModal('service')">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          Add Service
+        </button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Service Name</th><th>Description</th><th>Actions</th></tr></thead>
+          <tbody id="servicesTable"><tr><td colspan="4" style="text-align:center;padding:32px;color:var(--gray)">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- CLIENTS PAGE -->
+    <div class="page" id="page-clients">
+      <div class="page-header">
+        <div><div class="page-title">Clients & Partners</div><div class="page-sub">Manage client logos shown on homepage</div></div>
+        <button class="btn-primary" onclick="openModal('client')">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          Add Client
+        </button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Logo</th><th>Company Name</th><th>Industry</th><th>Actions</th></tr></thead>
+          <tbody id="clientsTable"><tr><td colspan="4" style="text-align:center;padding:32px;color:var(--gray)">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- CERTIFICATIONS PAGE -->
+    <div class="page" id="page-certifications">
+      <div class="page-header">
+        <div><div class="page-title">Certifications</div><div class="page-sub">Upload PDF certificates and brand partnerships</div></div>
+        <button class="btn-primary" onclick="openModal('cert')">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          Add Certification
+        </button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Issuer</th><th>Year</th><th>PDF</th><th>Actions</th></tr></thead>
+          <tbody id="certsTable"><tr><td colspan="5" style="text-align:center;padding:32px;color:var(--gray)">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="modalOverlay">
+
+  <!-- PROJECT MODAL -->
+  <div class="modal" id="modal-project" style="display:none">
+    <div class="modal-header">
+      <div class="modal-title" id="projectModalTitle">Add Project</div>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <input type="hidden" id="projectId">
+    <div class="form-grid">
+      <div class="field span2">
+        <label>Project Title *</label>
+        <input type="text" id="projectTitle" placeholder="e.g. PepsiCo — Nhà máy sản xuất thực phẩm">
+      </div>
+      <div class="field">
+        <label>Location *</label>
+        <input type="text" id="projectLocation" placeholder="e.g. Bình Dương, Việt Nam">
+      </div>
+      <div class="field">
+        <label>Year</label>
+        <input type="number" id="projectYear" placeholder="2024">
+      </div>
+      <div class="field span2">
+        <label>Service Used</label>
+        <select id="projectService">
+          <option value="">Select service...</option>
+          <option>Hệ Thống Nền Chống Axit</option>
+          <option>Hệ Thống Ống Thải Rác & Đồ Dơ</option>
+          <option>Tấm Ốp Kim Loại Panel</option>
+          <option>Khe Co Giãn</option>
+          <option>Lam Nhôm Thông Gió Ngăn Mưa Bão</option>
+          <option>Thảm Âm Sàn Lối Ra Vào</option>
+          <option>Hệ Thống Mương & Phễu Thoát Nước</option>
+          <option>Hệ Thống Thoát Nước Mái Siphonic</option>
+        </select>
+      </div>
+      <div class="field span2">
+        <label>Cover Image *</label>
+        <div class="upload-area" id="projectImageArea">
+          <input type="file" id="projectImageFile" accept="image/*" onchange="previewImage(this,'projectImagePreview','projectImageName')">
+          <div class="upload-label">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" style="margin:0 auto 8px;display:block"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12" stroke="#767672" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Click to upload project image (JPG, PNG)
+          </div>
+          <img class="upload-preview" id="projectImagePreview">
+          <div class="upload-filename" id="projectImageName"></div>
+        </div>
+        <div class="uploading" id="projectImageUploading">Uploading image...</div>
+      </div>
+      <div class="field span2">
+        <label>Description</label>
+        <textarea id="projectDesc" placeholder="Brief description of the project..."></textarea>
+      </div>
+      <div class="field span2">
+        <label>Display on Website</label>
+        <div class="toggle-wrap">
+          <button class="toggle on" id="projectPublished" onclick="this.classList.toggle('on')"></button>
+          <span class="toggle-label">Published (visible on website)</span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveProject()">Save Project</button>
+    </div>
+  </div>
+
+  <!-- SERVICE MODAL -->
+  <div class="modal" id="modal-service" style="display:none">
+    <div class="modal-header">
+      <div class="modal-title" id="serviceModalTitle">Add Service</div>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <input type="hidden" id="serviceId">
+    <div class="form-grid full">
+      <div class="field">
+        <label>Service Name *</label>
+        <input type="text" id="serviceName" placeholder="e.g. Hệ Thống Nền Chống Axit">
+      </div>
+      <div class="field">
+        <label>Sort Order</label>
+        <input type="number" id="serviceOrder" placeholder="1–8">
+      </div>
+      <div class="field">
+        <label>Description</label>
+        <textarea id="serviceDesc" placeholder="Describe what this service covers..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveService()">Save Service</button>
+    </div>
+  </div>
+
+  <!-- CLIENT MODAL -->
+  <div class="modal" id="modal-client" style="display:none">
+    <div class="modal-header">
+      <div class="modal-title" id="clientModalTitle">Add Client</div>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <input type="hidden" id="clientId">
+    <div class="form-grid">
+      <div class="field span2">
+        <label>Company Name *</label>
+        <input type="text" id="clientName" placeholder="e.g. Heineken Vietnam">
+      </div>
+      <div class="field">
+        <label>Industry</label>
+        <input type="text" id="clientIndustry" placeholder="e.g. Food & Beverage">
+      </div>
+      <div class="field">
+        <label>Sort Order</label>
+        <input type="number" id="clientOrder" placeholder="1, 2, 3...">
+      </div>
+      <div class="field span2">
+        <label>Logo (PNG with transparent background preferred)</label>
+        <div class="upload-area">
+          <input type="file" id="clientLogoFile" accept="image/*" onchange="previewImage(this,'clientLogoPreview','clientLogoName')">
+          <div class="upload-label">Click to upload client logo</div>
+          <img class="upload-preview" id="clientLogoPreview">
+          <div class="upload-filename" id="clientLogoName"></div>
+        </div>
+        <div class="uploading" id="clientLogoUploading">Uploading logo...</div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveClient()">Save Client</button>
+    </div>
+  </div>
+
+  <!-- CERT MODAL -->
+  <div class="modal" id="modal-cert" style="display:none">
+    <div class="modal-header">
+      <div class="modal-title" id="certModalTitle">Add Certification</div>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <input type="hidden" id="certId">
+    <div class="form-grid">
+      <div class="field span2">
+        <label>Certification Name *</label>
+        <input type="text" id="certName" placeholder="e.g. ISO 9001:2015">
+      </div>
+      <div class="field">
+        <label>Issuing Organization</label>
+        <input type="text" id="certIssuer" placeholder="e.g. Bureau Veritas">
+      </div>
+      <div class="field">
+        <label>Year</label>
+        <input type="number" id="certYear" placeholder="2024">
+      </div>
+      <div class="field span2">
+        <label>PDF Certificate</label>
+        <div class="upload-area">
+          <input type="file" id="certPdfFile" accept=".pdf" onchange="showFileName(this,'certPdfName')">
+          <div class="upload-label">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" style="margin:0 auto 8px;display:block"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" stroke="#767672" stroke-width="1.5"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8" stroke="#767672" stroke-width="1.5" stroke-linecap="round"/></svg>
+            Click to upload PDF certificate
+          </div>
+          <div class="upload-filename" id="certPdfName"></div>
+        </div>
+        <div class="uploading" id="certPdfUploading">Uploading PDF...</div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveCert()">Save Certification</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── CONFIG — Replace after Supabase setup ──
+const SUPABASE_URL = 'https://xgavrofplngdmnoamgmf.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_g7zWUIB8AIjZtkvCaiuFeg_NoNT9ee2';
+const ADMIN_PASSWORD = 'htd2024admin'; // Change this!
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ── LOGIN ──
+function doLogin() {
+  const pw = document.getElementById('passwordInput').value;
+  if (pw === ADMIN_PASSWORD) {
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    sessionStorage.setItem('htd_auth', '1');
+    loadAll();
+  } else {
+    document.getElementById('loginError').style.display = 'block';
+  }
+}
+function logout() {
+  sessionStorage.removeItem('htd_auth');
+  location.reload();
+}
+if (sessionStorage.getItem('htd_auth')) {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  loadAll();
+}
+
+// ── NAVIGATION ──
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+// ── MODAL ──
+let currentModal = null;
+function openModal(type, data = null) {
+  currentModal = type;
+  document.getElementById('modalOverlay').classList.add('open');
+  document.querySelectorAll('.modal').forEach(m => m.style.display = 'none');
+  document.getElementById('modal-' + type).style.display = 'block';
+  if (data) populateForm(type, data);
+  else resetForm(type);
+}
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+  currentModal = null;
+}
+document.getElementById('modalOverlay').addEventListener('click', e => { if (e.target === document.getElementById('modalOverlay')) closeModal(); });
+
+function resetForm(type) {
+  if (type === 'project') {
+    ['projectId','projectTitle','projectLocation','projectYear','projectDesc'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('projectService').value = '';
+    document.getElementById('projectPublished').classList.add('on');
+    document.getElementById('projectImagePreview').style.display = 'none';
+    document.getElementById('projectImageName').textContent = '';
+    document.getElementById('projectModalTitle').textContent = 'Add Project';
+  } else if (type === 'service') {
+    ['serviceId','serviceName','serviceOrder','serviceDesc'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('serviceModalTitle').textContent = 'Add Service';
+  } else if (type === 'client') {
+    ['clientId','clientName','clientIndustry','clientOrder'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('clientLogoPreview').style.display = 'none';
+    document.getElementById('clientModalTitle').textContent = 'Add Client';
+  } else if (type === 'cert') {
+    ['certId','certName','certIssuer','certYear'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('certPdfName').textContent = '';
+    document.getElementById('certModalTitle').textContent = 'Add Certification';
+  }
+}
+
+function populateForm(type, data) {
+  if (type === 'project') {
+    document.getElementById('projectModalTitle').textContent = 'Edit Project';
+    document.getElementById('projectId').value = data.id;
+    document.getElementById('projectTitle').value = data.title || '';
+    document.getElementById('projectLocation').value = data.location || '';
+    document.getElementById('projectYear').value = data.year || '';
+    document.getElementById('projectService').value = data.service_used || '';
+    document.getElementById('projectDesc').value = data.description || '';
+    if (!data.published) document.getElementById('projectPublished').classList.remove('on');
+    if (data.image_url) {
+      document.getElementById('projectImagePreview').src = data.image_url;
+      document.getElementById('projectImagePreview').style.display = 'block';
+    }
+  } else if (type === 'service') {
+    document.getElementById('serviceModalTitle').textContent = 'Edit Service';
+    document.getElementById('serviceId').value = data.id;
+    document.getElementById('serviceName').value = data.name || '';
+    document.getElementById('serviceOrder').value = data.sort_order || '';
+    document.getElementById('serviceDesc').value = data.description || '';
+  } else if (type === 'client') {
+    document.getElementById('clientModalTitle').textContent = 'Edit Client';
+    document.getElementById('clientId').value = data.id;
+    document.getElementById('clientName').value = data.name || '';
+    document.getElementById('clientIndustry').value = data.industry || '';
+    document.getElementById('clientOrder').value = data.sort_order || '';
+    if (data.logo_url) {
+      document.getElementById('clientLogoPreview').src = data.logo_url;
+      document.getElementById('clientLogoPreview').style.display = 'block';
+    }
+  } else if (type === 'cert') {
+    document.getElementById('certModalTitle').textContent = 'Edit Certification';
+    document.getElementById('certId').value = data.id;
+    document.getElementById('certName').value = data.name || '';
+    document.getElementById('certIssuer').value = data.issuer || '';
+    document.getElementById('certYear').value = data.year || '';
+  }
+}
+
+// ── FILE PREVIEW ──
+function previewImage(input, previewId, nameId) {
+  const file = input.files[0];
+  if (!file) return;
+  document.getElementById(nameId).textContent = file.name;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = document.getElementById(previewId);
+    img.src = e.target.result;
+    img.style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+}
+function showFileName(input, nameId) {
+  if (input.files[0]) document.getElementById(nameId).textContent = input.files[0].name;
+}
+
+// ── UPLOAD FILE TO SUPABASE STORAGE ──
+async function uploadFile(file, bucket, folder) {
+  const ext = file.name.split('.').pop();
+  const path = `${folder}/${Date.now()}.${ext}`;
+  const { error } = await sb.storage.from(bucket).upload(path, file, { upsert: true });
+  if (error) throw error;
+  const { data } = sb.storage.from(bucket).getPublicUrl(path);
+  return data.publicUrl;
+}
+
+// ── TOAST ──
+function toast(msg, type = 'success') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `toast toast-${type} show`;
+  setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// ── PROJECTS CRUD ──
+async function loadProjects() {
+  const { data, error } = await sb.from('projects').select('*').order('sort_order');
+  const tbody = document.getElementById('projectsTable');
+  if (error || !data?.length) { tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--gray)">No projects yet. Add your first project.</td></tr>'; return; }
+  tbody.innerHTML = data.map(p => `
+    <tr>
+      <td>${p.image_url ? `<img src="${p.image_url}" class="td-image">` : '—'}</td>
+      <td><strong>${p.title}</strong></td>
+      <td>${p.location || '—'}</td>
+      <td style="font-size:12px;color:var(--gray)">${p.service_used || '—'}</td>
+      <td><span class="badge ${p.published ? 'badge-green' : 'badge-gray'}">${p.published ? 'Published' : 'Draft'}</span></td>
+      <td><div class="td-actions">
+        <button class="btn-edit" onclick='openModal("project", ${JSON.stringify(p).replace(/'/g, "&#39;")})'>Edit</button>
+        <button class="btn-danger" onclick="deleteRecord('projects','${p.id}',loadProjects)">Delete</button>
+      </div></td>
+    </tr>`).join('');
+}
+
+async function saveProject() {
+  const id = document.getElementById('projectId').value;
+  const imageFile = document.getElementById('projectImageFile').files[0];
+  let imageUrl = null;
+
+  if (imageFile) {
+    document.getElementById('projectImageUploading').classList.add('show');
+    try { imageUrl = await uploadFile(imageFile, 'htd-media', 'projects'); }
+    catch(e) { toast('Image upload failed', 'error'); return; }
+    document.getElementById('projectImageUploading').classList.remove('show');
+  }
+
+  const payload = {
+    title: document.getElementById('projectTitle').value,
+    location: document.getElementById('projectLocation').value,
+    year: document.getElementById('projectYear').value || null,
+    service_used: document.getElementById('projectService').value,
+    description: document.getElementById('projectDesc').value,
+    published: document.getElementById('projectPublished').classList.contains('on'),
+    ...(imageUrl && { image_url: imageUrl })
+  };
+
+  if (!payload.title) { toast('Title is required', 'error'); return; }
+
+  const { error } = id
+    ? await sb.from('projects').update(payload).eq('id', id)
+    : await sb.from('projects').insert({ ...payload, sort_order: Date.now() });
+
+  if (error) { toast('Save failed: ' + error.message, 'error'); return; }
+  toast(id ? 'Project updated ✓' : 'Project added ✓');
+  closeModal(); loadProjects();
+}
+
+// ── SERVICES CRUD ──
+async function loadServices() {
+  const { data, error } = await sb.from('services').select('*').order('sort_order');
+  const tbody = document.getElementById('servicesTable');
+  if (error || !data?.length) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:32px;color:var(--gray)">No services yet.</td></tr>'; return; }
+  tbody.innerHTML = data.map(s => `
+    <tr>
+      <td style="color:var(--gray);font-size:12px">${String(s.sort_order||0).padStart(2,'0')}</td>
+      <td><strong>${s.name}</strong></td>
+      <td style="color:var(--gray);font-size:12px">${s.description ? s.description.substring(0,60)+'...' : '—'}</td>
+      <td><div class="td-actions">
+        <button class="btn-edit" onclick='openModal("service", ${JSON.stringify(s).replace(/'/g, "&#39;")})'>Edit</button>
+        <button class="btn-danger" onclick="deleteRecord('services','${s.id}',loadServices)">Delete</button>
+      </div></td>
+    </tr>`).join('');
+}
+
+async function saveService() {
+  const id = document.getElementById('serviceId').value;
+  const payload = {
+    name: document.getElementById('serviceName').value,
+    sort_order: parseInt(document.getElementById('serviceOrder').value) || 99,
+    description: document.getElementById('serviceDesc').value,
+  };
+  if (!payload.name) { toast('Name is required', 'error'); return; }
+  const { error } = id
+    ? await sb.from('services').update(payload).eq('id', id)
+    : await sb.from('services').insert(payload);
+  if (error) { toast('Save failed', 'error'); return; }
+  toast(id ? 'Service updated ✓' : 'Service added ✓');
+  closeModal(); loadServices();
+}
+
+// ── CLIENTS CRUD ──
+async function loadClients() {
+  const { data, error } = await sb.from('clients').select('*').order('sort_order');
+  const tbody = document.getElementById('clientsTable');
+  if (error || !data?.length) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:32px;color:var(--gray)">No clients yet.</td></tr>'; return; }
+  tbody.innerHTML = data.map(c => `
+    <tr>
+      <td>${c.logo_url ? `<img src="${c.logo_url}" class="td-image" style="object-fit:contain;background:var(--light)">` : '—'}</td>
+      <td><strong>${c.name}</strong></td>
+      <td style="color:var(--gray);font-size:12px">${c.industry || '—'}</td>
+      <td><div class="td-actions">
+        <button class="btn-edit" onclick='openModal("client", ${JSON.stringify(c).replace(/'/g, "&#39;")})'>Edit</button>
+        <button class="btn-danger" onclick="deleteRecord('clients','${c.id}',loadClients)">Delete</button>
+      </div></td>
+    </tr>`).join('');
+}
+
+async function saveClient() {
+  const id = document.getElementById('clientId').value;
+  const logoFile = document.getElementById('clientLogoFile').files[0];
+  let logoUrl = null;
+  if (logoFile) {
+    document.getElementById('clientLogoUploading').classList.add('show');
+    try { logoUrl = await uploadFile(logoFile, 'htd-media', 'clients'); }
+    catch(e) { toast('Logo upload failed', 'error'); return; }
+    document.getElementById('clientLogoUploading').classList.remove('show');
+  }
+  const payload = {
+    name: document.getElementById('clientName').value,
+    industry: document.getElementById('clientIndustry').value,
+    sort_order: parseInt(document.getElementById('clientOrder').value) || 99,
+    ...(logoUrl && { logo_url: logoUrl })
+  };
+  if (!payload.name) { toast('Company name is required', 'error'); return; }
+  const { error } = id
+    ? await sb.from('clients').update(payload).eq('id', id)
+    : await sb.from('clients').insert(payload);
+  if (error) { toast('Save failed', 'error'); return; }
+  toast(id ? 'Client updated ✓' : 'Client added ✓');
+  closeModal(); loadClients();
+}
+
+// ── CERTIFICATIONS CRUD ──
+async function loadCerts() {
+  const { data, error } = await sb.from('certifications').select('*').order('sort_order');
+  const tbody = document.getElementById('certsTable');
+  if (error || !data?.length) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:32px;color:var(--gray)">No certifications yet.</td></tr>'; return; }
+  tbody.innerHTML = data.map(c => `
+    <tr>
+      <td><strong>${c.name}</strong></td>
+      <td style="color:var(--gray);font-size:12px">${c.issuer || '—'}</td>
+      <td style="color:var(--gray);font-size:12px">${c.year || '—'}</td>
+      <td>${c.pdf_url ? `<a href="${c.pdf_url}" target="_blank" style="font-size:12px;color:var(--black)">View PDF ↗</a>` : '—'}</td>
+      <td><div class="td-actions">
+        <button class="btn-edit" onclick='openModal("cert", ${JSON.stringify(c).replace(/'/g, "&#39;")})'>Edit</button>
+        <button class="btn-danger" onclick="deleteRecord('certifications','${c.id}',loadCerts)">Delete</button>
+      </div></td>
+    </tr>`).join('');
+}
+
+async function saveCert() {
+  const id = document.getElementById('certId').value;
+  const pdfFile = document.getElementById('certPdfFile').files[0];
+  let pdfUrl = null;
+  if (pdfFile) {
+    document.getElementById('certPdfUploading').classList.add('show');
+    try { pdfUrl = await uploadFile(pdfFile, 'htd-media', 'certs'); }
+    catch(e) { toast('PDF upload failed', 'error'); return; }
+    document.getElementById('certPdfUploading').classList.remove('show');
+  }
+  const payload = {
+    name: document.getElementById('certName').value,
+    issuer: document.getElementById('certIssuer').value,
+    year: document.getElementById('certYear').value || null,
+    sort_order: Date.now(),
+    ...(pdfUrl && { pdf_url: pdfUrl })
+  };
+  if (!payload.name) { toast('Name is required', 'error'); return; }
+  const { error } = id
+    ? await sb.from('certifications').update(payload).eq('id', id)
+    : await sb.from('certifications').insert(payload);
+  if (error) { toast('Save failed', 'error'); return; }
+  toast(id ? 'Certification updated ✓' : 'Certification added ✓');
+  closeModal(); loadCerts();
+}
+
+// ── DELETE ──
+async function deleteRecord(table, id, reload) {
+  if (!confirm('Delete this item? This cannot be undone.')) return;
+  const { error } = await sb.from(table).delete().eq('id', id);
+  if (error) { toast('Delete failed', 'error'); return; }
+  toast('Deleted ✓');
+  reload();
+}
+
+// ── LOAD ALL ──
+function loadAll() { loadProjects(); loadServices(); loadClients(); loadCerts(); }
+</script>
+</body>
+</html>
